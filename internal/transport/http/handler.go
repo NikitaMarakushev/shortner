@@ -1,0 +1,77 @@
+package httpapi
+
+import (
+	"encoding/json"
+	"errors"
+	"log/slog"
+	"net/http"
+	"time"
+
+	"shortener/internal/link"
+)
+
+type handler struct{ links *link.Service }
+
+func NewRouter(links *link.Service) http.Handler {
+	h := &handler{links: links}
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	})
+	mux.HandleFunc("POST /api/links", h.create)
+	mux.HandleFunc("GET /{code}", h.redirect)
+	return mux
+}
+
+func (h *handler) create(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		URL       string     `json:"url"`
+		Alias     string     `json:"alias"`
+		ExpiresAt *time.Time `json:"expires_at"`
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, 4<<10)
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid json"})
+		return
+	}
+	l, err := h.links.Create(r.Context(), req.URL, req.Alias, req.ExpiresAt)
+	if err != nil {
+		writeError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, l)
+}
+
+func (h *handler) redirect(w http.ResponseWriter, r *http.Request) {
+	l, err := h.links.Resolve(r.Context(), r.PathValue("code"))
+	if err != nil {
+		writeError(w, r, err)
+		return
+	}
+	http.Redirect(w, r, l.OriginalURL, http.StatusFound)
+}
+
+func writeError(w http.ResponseWriter, r *http.Request, err error) {
+	status, msg := http.StatusInternalServerError, "internal error"
+	switch {
+	case errors.Is(err, link.ErrInvalidURL), errors.Is(err, link.ErrInvalidAlias), errors.Is(err, link.ErrInvalidTTL):
+		status, msg = http.StatusBadRequest, err.Error()
+	case errors.Is(err, link.ErrNotFound):
+		status, msg = http.StatusNotFound, err.Error()
+	case errors.Is(err, link.ErrExpired):
+		status, msg = http.StatusGone, err.Error()
+	case errors.Is(err, link.ErrCodeTaken):
+		status, msg = http.StatusConflict, err.Error()
+	default:
+		slog.ErrorContext(r.Context(), "request failed", "path", r.URL.Path, "err", err)
+	}
+	writeJSON(w, status, map[string]string{"error": msg})
+}
+
+func writeJSON(w http.ResponseWriter, status int, v any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	if err := json.NewEncoder(w).Encode(v); err != nil {
+		slog.Error("encode response", "err", err)
+	}
+}

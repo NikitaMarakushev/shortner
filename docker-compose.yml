@@ -1,0 +1,24 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: app
+      POSTGRES_DB: shortener
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U app -d shortener"]
+      interval: 2s
+      retries: 15
+  migrate:
+    image: migrate/migrate:v4.18.1
+    volumes: ["./migrations:/migrations:ro"]
+    command: ["-path=/migrations", "-database=postgres://app:app@postgres:5432/shortener?sslmode=disable", "up"]
+    depends_on:
+      postgres: {condition: service_healthy}
+  api:
+    build: .
+    environment:
+      DATABASE_URL: postgres://app:app@postgres:5432/shortener?sslmode=disable
+    ports: ["8080:8080"]
+    depends_on:
+      migrate: {condition: service_completed_successfully}
