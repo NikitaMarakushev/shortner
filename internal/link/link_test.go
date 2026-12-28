@@ -43,7 +43,7 @@ func TestCreate(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			s := NewService(&fakeRepo{collisions: tt.collisions})
-			_, err := s.Create(context.Background(), tt.url, tt.alias, nil)
+			_, err := s.Create(context.Background(), 1, tt.url, tt.alias, nil)
 			if !errors.Is(err, tt.want) {
 				t.Fatalf("got %v, want %v", err, tt.want)
 			}

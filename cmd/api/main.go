@@ -11,9 +11,12 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/redis/go-redis/v9"
 
+	"shortener/internal/auth"
 	"shortener/internal/link"
 	"shortener/internal/storage/postgres"
+	"shortener/internal/storage/redisstore"
 	httpapi "shortener/internal/transport/http"
 )
 
@@ -37,9 +40,28 @@ func run() error {
 		return err
 	}
 
+	opts, err := redis.ParseURL(os.Getenv("REDIS_URL"))
+	if err != nil {
+		return err
+	}
+	opts.DialTimeout = 200 * time.Millisecond
+	opts.ReadTimeout = 100 * time.Millisecond
+	opts.WriteTimeout = 100 * time.Millisecond
+	rdb := redis.NewClient(opts)
+	defer rdb.Close()
+
+	secret := os.Getenv("JWT_SECRET")
+	if len(secret) < 32 {
+		return errors.New("JWT_SECRET must be at least 32 bytes")
+	}
+
+	links := link.NewService(redisstore.NewCachedLinks(postgres.NewLinks(pool), rdb))
+	authSvc := auth.NewService(postgres.NewUsers(pool), []byte(secret))
+	limiter := redisstore.NewLimiter(rdb, 20, time.Minute)
+
 	srv := &http.Server{
 		Addr:         ":8080",
-		Handler:      httpapi.NewRouter(link.NewService(postgres.NewLinks(pool))),
+		Handler:      httpapi.NewRouter(links, authSvc, limiter),
 		ReadTimeout:  5 * time.Second,
 		WriteTimeout: 10 * time.Second,
 		IdleTimeout:  time.Minute,

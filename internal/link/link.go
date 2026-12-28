@@ -22,6 +22,7 @@ var (
 )
 
 type Link struct {
+	UserID      int64      `json:"-"`
 	Code        string     `json:"code"`
 	OriginalURL string     `json:"original_url"`
 	ExpiresAt   *time.Time `json:"expires_at,omitempty"`
@@ -54,7 +55,7 @@ var (
 	reserved = map[string]bool{"api": true, "healthz": true}
 )
 
-func (s *Service) Create(ctx context.Context, rawURL, alias string, expiresAt *time.Time) (*Link, error) {
+func (s *Service) Create(ctx context.Context, userID int64, rawURL, alias string, expiresAt *time.Time) (*Link, error) {
 	u, err := url.ParseRequestURI(rawURL)
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || len(rawURL) > 2048 {
 		return nil, ErrInvalidURL
@@ -62,7 +63,7 @@ func (s *Service) Create(ctx context.Context, rawURL, alias string, expiresAt *t
 	if expiresAt != nil && !expiresAt.After(s.now()) {
 		return nil, ErrInvalidTTL
 	}
-	l := &Link{Code: alias, OriginalURL: rawURL, ExpiresAt: expiresAt}
+	l := &Link{UserID: userID, Code: alias, OriginalURL: rawURL, ExpiresAt: expiresAt}
 
 	if alias != "" {
 		if !aliasRe.MatchString(alias) || reserved[alias] {

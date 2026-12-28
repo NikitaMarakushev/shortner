@@ -18,9 +18,9 @@ func NewLinks(pool *pgxpool.Pool) *Links { return &Links{pool: pool} }
 
 func (r *Links) Create(ctx context.Context, l *link.Link) error {
 	err := r.pool.QueryRow(ctx,
-		`INSERT INTO links (code, original_url, expires_at)
-		 VALUES ($1, $2, $3) RETURNING created_at`,
-		l.Code, l.OriginalURL, l.ExpiresAt).Scan(&l.CreatedAt)
+		`INSERT INTO links (user_id, code, original_url, expires_at)
+		 VALUES ($1, $2, $3, $4) RETURNING created_at`,
+		l.UserID, l.Code, l.OriginalURL, l.ExpiresAt).Scan(&l.CreatedAt)
 
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) && pgErr.Code == "23505" { // unique_violation

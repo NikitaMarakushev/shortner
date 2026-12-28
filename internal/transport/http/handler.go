@@ -7,18 +7,25 @@ import (
 	"net/http"
 	"time"
 
+	"shortener/internal/auth"
 	"shortener/internal/link"
 )
 
-type handler struct{ links *link.Service }
+type handler struct {
+	links   *link.Service
+	auth    *auth.Service
+	limiter Limiter
+}
 
-func NewRouter(links *link.Service) http.Handler {
-	h := &handler{links: links}
+func NewRouter(links *link.Service, authSvc *auth.Service, limiter Limiter) http.Handler {
+	h := &handler{links: links, auth: authSvc, limiter: limiter}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusOK)
 	})
-	mux.HandleFunc("POST /api/links", h.create)
+	mux.HandleFunc("POST /api/register", h.register)
+	mux.HandleFunc("POST /api/login", h.login)
+	mux.HandleFunc("POST /api/links", h.protected(h.create))
 	mux.HandleFunc("GET /{code}", h.redirect)
 	return mux
 }
@@ -34,7 +41,8 @@ func (h *handler) create(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid json"})
 		return
 	}
-	l, err := h.links.Create(r.Context(), req.URL, req.Alias, req.ExpiresAt)
+	userID := r.Context().Value(ctxKey{}).(int64)
+	l, err := h.links.Create(r.Context(), userID, req.URL, req.Alias, req.ExpiresAt)
 	if err != nil {
 		writeError(w, r, err)
 		return
@@ -54,13 +62,16 @@ func (h *handler) redirect(w http.ResponseWriter, r *http.Request) {
 func writeError(w http.ResponseWriter, r *http.Request, err error) {
 	status, msg := http.StatusInternalServerError, "internal error"
 	switch {
-	case errors.Is(err, link.ErrInvalidURL), errors.Is(err, link.ErrInvalidAlias), errors.Is(err, link.ErrInvalidTTL):
+	case errors.Is(err, link.ErrInvalidURL), errors.Is(err, link.ErrInvalidAlias),
+		errors.Is(err, link.ErrInvalidTTL), errors.Is(err, auth.ErrInvalidInput):
 		status, msg = http.StatusBadRequest, err.Error()
+	case errors.Is(err, auth.ErrBadCredentials):
+		status, msg = http.StatusUnauthorized, err.Error()
 	case errors.Is(err, link.ErrNotFound):
 		status, msg = http.StatusNotFound, err.Error()
 	case errors.Is(err, link.ErrExpired):
 		status, msg = http.StatusGone, err.Error()
-	case errors.Is(err, link.ErrCodeTaken):
+	case errors.Is(err, link.ErrCodeTaken), errors.Is(err, auth.ErrEmailTaken):
 		status, msg = http.StatusConflict, err.Error()
 	default:
 		slog.ErrorContext(r.Context(), "request failed", "path", r.URL.Path, "err", err)
