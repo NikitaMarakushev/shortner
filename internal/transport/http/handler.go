@@ -12,13 +12,14 @@ import (
 )
 
 type handler struct {
-	links   *link.Service
-	auth    *auth.Service
-	limiter Limiter
+	links     *link.Service
+	auth      *auth.Service
+	limiter   Limiter
+	analytics Analytics
 }
 
-func NewRouter(links *link.Service, authSvc *auth.Service, limiter Limiter) http.Handler {
-	h := &handler{links: links, auth: authSvc, limiter: limiter}
+func NewRouter(links *link.Service, authSvc *auth.Service, limiter Limiter, a Analytics) http.Handler {
+	h := &handler{links: links, auth: authSvc, limiter: limiter, analytics: a}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusOK)
@@ -26,6 +27,7 @@ func NewRouter(links *link.Service, authSvc *auth.Service, limiter Limiter) http
 	mux.HandleFunc("POST /api/register", h.register)
 	mux.HandleFunc("POST /api/login", h.login)
 	mux.HandleFunc("POST /api/links", h.protected(h.create))
+	mux.HandleFunc("GET /api/links/{code}/stats", h.protected(h.stats))
 	mux.HandleFunc("GET /{code}", h.redirect)
 	return mux
 }
@@ -51,11 +53,13 @@ func (h *handler) create(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *handler) redirect(w http.ResponseWriter, r *http.Request) {
-	l, err := h.links.Resolve(r.Context(), r.PathValue("code"))
+	code := r.PathValue("code")
+	l, err := h.links.Resolve(r.Context(), code)
 	if err != nil {
 		writeError(w, r, err)
 		return
 	}
+	h.track(r, code)
 	http.Redirect(w, r, l.OriginalURL, http.StatusFound)
 }
 

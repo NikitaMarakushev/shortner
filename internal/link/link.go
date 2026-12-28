@@ -1,4 +1,3 @@
-// Package link содержит бизнес-логику коротких ссылок.
 package link
 
 import (
@@ -29,9 +28,8 @@ type Link struct {
 	CreatedAt   time.Time  `json:"created_at"`
 }
 
-// Repository объявлен там, где используется.
 type Repository interface {
-	Create(ctx context.Context, l *Link) error // ErrCodeTaken при коллизии
+	Create(ctx context.Context, l *Link) error
 	GetByCode(ctx context.Context, code string) (*Link, error)
 }
 

@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/redis/go-redis/v9"
 
+	"shortener/internal/analytics"
 	"shortener/internal/auth"
 	"shortener/internal/link"
 	"shortener/internal/storage/postgres"
@@ -50,20 +51,28 @@ func run() error {
 	rdb := redis.NewClient(opts)
 	defer rdb.Close()
 
-	secret := os.Getenv("JWT_SECRET")
-	if len(secret) < 32 {
-		return errors.New("JWT_SECRET must be at least 32 bytes")
+	secret, salt := os.Getenv("JWT_SECRET"), os.Getenv("IP_SALT")
+	if len(secret) < 32 || salt == "" {
+		return errors.New("JWT_SECRET (32+ bytes) and IP_SALT are required")
 	}
 
-	links := link.NewService(redisstore.NewCachedLinks(postgres.NewLinks(pool), rdb))
+	repo := postgres.NewLinks(pool)
+	links := link.NewService(redisstore.NewCachedLinks(repo, rdb))
 	authSvc := auth.NewService(postgres.NewUsers(pool), []byte(secret))
 	limiter := redisstore.NewLimiter(rdb, 20, time.Minute)
 
+	producer := analytics.NewProducer(os.Getenv("KAFKA_BROKER"))
+	defer producer.Close()
+	ch := analytics.NewClickHouse(os.Getenv("CLICKHOUSE_URL"),
+		os.Getenv("CLICKHOUSE_USER"), os.Getenv("CLICKHOUSE_PASSWORD"))
+
 	srv := &http.Server{
-		Addr:         ":8080",
-		Handler:      httpapi.NewRouter(links, authSvc, limiter),
+		Addr: ":8080",
+		Handler: httpapi.NewRouter(links, authSvc, limiter, httpapi.Analytics{
+			Tracker: producer, Stats: ch, Owner: repo, IPSalt: []byte(salt),
+		}),
 		ReadTimeout:  5 * time.Second,
-		WriteTimeout: 10 * time.Second,
+		WriteTimeout: 20 * time.Second,
 		IdleTimeout:  time.Minute,
 	}
 
@@ -73,10 +82,7 @@ func run() error {
 
 	select {
 	case err := <-errCh:
-		if !errors.Is(err, http.ErrServerClosed) {
-			return err
-		}
-		return nil
+		return err
 	case <-ctx.Done():
 		shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()

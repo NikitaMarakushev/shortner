@@ -23,7 +23,7 @@ func (r *Links) Create(ctx context.Context, l *link.Link) error {
 		l.UserID, l.Code, l.OriginalURL, l.ExpiresAt).Scan(&l.CreatedAt)
 
 	var pgErr *pgconn.PgError
-	if errors.As(err, &pgErr) && pgErr.Code == "23505" { // unique_violation
+	if errors.As(err, &pgErr) && pgErr.Code == "23505" {
 		return link.ErrCodeTaken
 	}
 	if err != nil {

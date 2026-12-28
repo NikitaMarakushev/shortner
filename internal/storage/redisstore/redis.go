@@ -12,7 +12,6 @@ import (
 	"shortener/internal/link"
 )
 
-// CachedLinks оборачивает репозиторий и реализует cache-aside.
 type CachedLinks struct {
 	next link.Repository
 	rdb  *redis.Client
@@ -65,7 +64,6 @@ func (c *CachedLinks) set(ctx context.Context, key string, val []byte, ttl time.
 	}
 }
 
-// Limiter считает запросы в фиксированном окне.
 type Limiter struct {
 	rdb    *redis.Client
 	limit  int64
