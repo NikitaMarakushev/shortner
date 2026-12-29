@@ -1,5 +1,20 @@
 # Shortener
 
+URL shortener with click analytics.
+
+**Stack:** Go, PostgreSQL, Redis, Kafka, ClickHouse, Prometheus, Docker Compose
+
+## API
+
+| Method | Path | Auth |
+|---|---|---|
+| POST | `/api/register` | |
+| POST | `/api/login` | |
+| POST | `/api/links` | JWT |
+| GET | `/{code}` | |
+| GET | `/api/links/{code}/stats` | JWT |
+| DELETE | `/api/links/{code}` | JWT |
+
 ## Run
     docker compose up --build -d
 
