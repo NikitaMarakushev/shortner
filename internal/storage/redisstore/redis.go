@@ -59,7 +59,7 @@ func (c *CachedLinks) GetByCode(ctx context.Context, code string) (*link.Link, e
 }
 
 func (c *CachedLinks) set(ctx context.Context, key string, val []byte, ttl time.Duration) {
-	if err := c.rdb.Set(ctx, key, val, ttl).Err(); err != nil {
+	if err := c.rdb.SetNX(ctx, key, val, ttl).Err(); err != nil {
 		slog.WarnContext(ctx, "cache set", "err", err)
 	}
 }
@@ -82,4 +82,12 @@ func (l *Limiter) Allow(ctx context.Context, key string) (bool, error) {
 		return false, err
 	}
 	return n.Val() <= l.limit, nil
+}
+
+func (c *CachedLinks) Deactivate(ctx context.Context, userID int64, code string) error {
+	if err := c.next.Deactivate(ctx, userID, code); err != nil {
+		return err
+	}
+	
+	return c.rdb.Set(ctx, "link:"+code, []byte{}, time.Hour).Err()
 }

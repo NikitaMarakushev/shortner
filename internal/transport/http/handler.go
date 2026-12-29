@@ -28,6 +28,7 @@ func NewRouter(links *link.Service, authSvc *auth.Service, limiter Limiter, a An
 	mux.HandleFunc("POST /api/login", h.login)
 	mux.HandleFunc("POST /api/links", h.protected(h.create))
 	mux.HandleFunc("GET /api/links/{code}/stats", h.protected(h.stats))
+	mux.HandleFunc("DELETE /api/links/{code}", h.protected(h.deactivate))
 	mux.HandleFunc("GET /{code}", h.redirect)
 	return withMetrics(mux)
 }

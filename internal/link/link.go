@@ -31,6 +31,7 @@ type Link struct {
 type Repository interface {
 	Create(ctx context.Context, l *Link) error
 	GetByCode(ctx context.Context, code string) (*Link, error)
+	Deactivate(ctx context.Context, userID int64, code string) error
 }
 
 type Service struct {
@@ -110,4 +111,8 @@ func generateCode() (string, error) {
 		b[i] = alphabet[n.Int64()]
 	}
 	return string(b), nil
+}
+
+func (s *Service) Deactivate(ctx context.Context, userID int64, code string) error {
+	return s.repo.Deactivate(ctx, userID, code)
 }

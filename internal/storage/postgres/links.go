@@ -46,3 +46,16 @@ func (r *Links) GetByCode(ctx context.Context, code string) (*link.Link, error) 
 	}
 	return l, nil
 }
+
+func (r *Links) Deactivate(ctx context.Context, userID int64, code string) error {
+	tag, err := r.pool.Exec(ctx,
+		`UPDATE links SET is_active = FALSE WHERE code = $1 AND user_id = $2`,
+		code, userID)
+	if err != nil {
+		return fmt.Errorf("deactivate link: %w", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return link.ErrNotFound
+	}
+	return nil
+}
