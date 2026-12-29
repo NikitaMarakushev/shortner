@@ -29,7 +29,7 @@ func NewRouter(links *link.Service, authSvc *auth.Service, limiter Limiter, a An
 	mux.HandleFunc("POST /api/links", h.protected(h.create))
 	mux.HandleFunc("GET /api/links/{code}/stats", h.protected(h.stats))
 	mux.HandleFunc("GET /{code}", h.redirect)
-	return mux
+	return withMetrics(mux)
 }
 
 func (h *handler) create(w http.ResponseWriter, r *http.Request) {

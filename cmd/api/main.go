@@ -79,6 +79,7 @@ func run() error {
 	errCh := make(chan error, 1)
 	go func() { errCh <- srv.ListenAndServe() }()
 	slog.Info("listening", "addr", srv.Addr)
+	go httpapi.ServeMetrics(":9090")
 
 	select {
 	case err := <-errCh:
