@@ -1,11 +1,18 @@
 # Shortener
 
-## Запуск
-    docker compose up --build
+## Run
+    docker compose up --build -d
 
-## Проверка
+## Check
     curl -i -X POST localhost:8080/api/links -d '{"url":"https://go.dev","alias":"godev"}'
     curl -i localhost:8080/godev
 
-## Тесты
+## Tests
     go mod tidy && go test ./...
+
+## Load test:
+    docker run --rm -i --add-host=host.docker.internal:host-gateway \
+  -e BASE_URL=http://host.docker.internal:8080 grafana/k6 run - < load/redirect.js
+
+## Routes query:
+    histogram_quantile(0.99, sum by (le, route) (rate(http_request_duration_seconds_bucket[1m])))
