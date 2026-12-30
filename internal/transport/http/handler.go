@@ -24,8 +24,8 @@ func NewRouter(links *link.Service, authSvc *auth.Service, limiter Limiter, a An
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusOK)
 	})
-	mux.HandleFunc("POST /api/register", h.register)
-	mux.HandleFunc("POST /api/login", h.login)
+	mux.HandleFunc("POST /api/register", h.limitByIP(h.register))
+	mux.HandleFunc("POST /api/login", h.limitByIP(h.login))
 	mux.HandleFunc("POST /api/links", h.protected(h.create))
 	mux.HandleFunc("GET /api/links/{code}/stats", h.protected(h.stats))
 	mux.HandleFunc("DELETE /api/links/{code}", h.protected(h.deactivate))

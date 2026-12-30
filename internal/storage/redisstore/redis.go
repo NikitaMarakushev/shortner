@@ -88,6 +88,6 @@ func (c *CachedLinks) Deactivate(ctx context.Context, userID int64, code string)
 	if err := c.next.Deactivate(ctx, userID, code); err != nil {
 		return err
 	}
-	
+
 	return c.rdb.Set(ctx, "link:"+code, []byte{}, time.Hour).Err()
 }
