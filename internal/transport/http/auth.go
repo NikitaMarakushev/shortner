@@ -55,6 +55,13 @@ func (h *handler) protected(next http.HandlerFunc) http.HandlerFunc {
 			writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized"})
 			return
 		}
+		next(w, r.WithContext(context.WithValue(r.Context(), ctxKey{}, id)))
+	}
+}
+
+func (h *handler) limitUser(next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		id := r.Context().Value(ctxKey{}).(int64)
 		allowed, err := h.limiter.Allow(r.Context(), strconv.FormatInt(id, 10))
 		if err != nil {
 			slog.WarnContext(r.Context(), "rate limiter", "err", err)
@@ -62,6 +69,6 @@ func (h *handler) protected(next http.HandlerFunc) http.HandlerFunc {
 			writeJSON(w, http.StatusTooManyRequests, map[string]string{"error": "rate limit exceeded"})
 			return
 		}
-		next(w, r.WithContext(context.WithValue(r.Context(), ctxKey{}, id)))
+		next(w, r)
 	}
 }

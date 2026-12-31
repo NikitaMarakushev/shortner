@@ -26,7 +26,7 @@ func NewRouter(links *link.Service, authSvc *auth.Service, limiter Limiter, a An
 	})
 	mux.HandleFunc("POST /api/register", h.limitByIP(h.register))
 	mux.HandleFunc("POST /api/login", h.limitByIP(h.login))
-	mux.HandleFunc("POST /api/links", h.protected(h.create))
+	mux.HandleFunc("POST /api/links", h.protected(h.limitUser(h.create)))
 	mux.HandleFunc("GET /api/links", h.protected(h.list))
 	mux.HandleFunc("GET /api/links/{code}/stats", h.protected(h.stats))
 	mux.HandleFunc("DELETE /api/links/{code}", h.protected(h.deactivate))

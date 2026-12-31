@@ -8,13 +8,15 @@ import (
 	"time"
 
 	"github.com/redis/go-redis/v9"
+	"golang.org/x/sync/singleflight"
 
 	"shortener/internal/link"
 )
 
 type CachedLinks struct {
-	next link.Repository
-	rdb  *redis.Client
+	group singleflight.Group
+	next  link.Repository
+	rdb   *redis.Client
 }
 
 func NewCachedLinks(next link.Repository, rdb *redis.Client) *CachedLinks {
@@ -46,7 +48,7 @@ func (c *CachedLinks) GetByCode(ctx context.Context, code string) (*link.Link, e
 		slog.WarnContext(ctx, "cache get", "err", err)
 	}
 
-	l, err := c.next.GetByCode(ctx, code)
+	l, err := c.load(ctx, code)
 	switch {
 	case errors.Is(err, link.ErrNotFound):
 		c.set(ctx, key, []byte{}, time.Minute)
