@@ -32,7 +32,6 @@ func withMetrics(next http.Handler) http.Handler {
 		start := time.Now()
 		rec := &recorder{ResponseWriter: w, status: http.StatusOK}
 		next.ServeHTTP(rec, r)
-		// шаблон маршрута, а не URL: иначе у метки будут миллионы значений
 		route := r.Pattern
 		if route == "" {
 			route = "unmatched"
@@ -41,7 +40,6 @@ func withMetrics(next http.Handler) http.Handler {
 	})
 }
 
-// ServeMetrics слушает отдельный порт, который не публикуется наружу.
 func ServeMetrics(addr string) {
 	mux := http.NewServeMux()
 	mux.Handle("GET /metrics", promhttp.Handler())

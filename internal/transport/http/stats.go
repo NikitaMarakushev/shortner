@@ -21,6 +21,7 @@ type Analytics struct {
 	}
 	Owner interface {
 		Owns(ctx context.Context, userID int64, code string) (bool, error)
+		ListByUser(ctx context.Context, userID, before int64, limit int) ([]link.ListItem, error)
 	}
 	IPSalt []byte
 }
