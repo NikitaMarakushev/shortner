@@ -76,6 +76,8 @@ func run() error {
 		IdleTimeout:  time.Minute,
 	}
 
+	srv.Handler = httpapi.WithReadiness(srv.Handler, pool.Ping)
+
 	errCh := make(chan error, 1)
 	go func() { errCh <- srv.ListenAndServe() }()
 	slog.Info("listening", "addr", srv.Addr)

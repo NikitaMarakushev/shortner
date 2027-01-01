@@ -51,7 +51,7 @@ const (
 
 var (
 	aliasRe  = regexp.MustCompile(`^[A-Za-z0-9_-]{3,32}$`)
-	reserved = map[string]bool{"api": true, "healthz": true}
+	reserved = map[string]bool{"api": true, "healthz": true, "readyz": true}
 )
 
 func (s *Service) Create(ctx context.Context, userID int64, rawURL, alias string, expiresAt *time.Time) (*Link, error) {
