@@ -48,6 +48,7 @@ func (p *Producer) Track(c Click) {
 	case p.events <- c:
 	default:
 		slog.Warn("click dropped: buffer full")
+		lostClicks.WithLabelValues("buffer_full").Inc()
 	}
 }
 
@@ -83,6 +84,7 @@ func (p *Producer) send(first Click) {
 	defer cancel()
 	if err := p.w.WriteMessages(ctx, msgs...); err != nil {
 		slog.Error("kafka write", "err", err, "lost", len(msgs))
+		lostClicks.WithLabelValues("write_error").Add(float64(len(msgs)))
 	}
 }
 
